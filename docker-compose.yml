@@ -1,0 +1,64 @@
+
+services:
+
+  postgres:
+    image: postgres:18
+    container_name: quiz-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ROOT
+      POSTGRES_DB: questiondb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  service-registry:
+    build: ./service-registry
+    container_name: service-registry
+    ports:
+      - "8761:8761"
+
+  question-service:
+    build: ./question-service
+    container_name: question-service
+    ports:
+      - "8081:8081"
+    environment:
+      QUESTION_DB_URL: jdbc:postgresql://postgres:5432/questiondb
+      DB_USERNAME: postgres
+      DB_PASSWORD: ROOT
+      EUREKA_URL: http://service-registry:8761/eureka
+    depends_on:
+      - postgres
+      - service-registry
+
+  quiz-service:
+    build: ./quiz-service
+    container_name: quiz-service
+    ports:
+      - "8090:8090"
+    environment:
+      QUIZ_DB_URL: jdbc:postgresql://postgres:5432/quizdb
+      DB_USERNAME: postgres
+      DB_PASSWORD: ROOT
+      EUREKA_URL: http://service-registry:8761/eureka
+    depends_on:
+      - postgres
+      - service-registry
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    ports:
+      - "8765:8765"
+    environment:
+      EUREKA_URL: http://service-registry:8761/eureka
+    depends_on:
+      - service-registry
+      - question-service
+      - quiz-service
+
+volumes:
+  postgres_data:
